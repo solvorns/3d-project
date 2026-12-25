@@ -69,6 +69,7 @@ public class BotBrain : MonoBehaviour
 
     public void Think()
     {
+        self.SyncWeapon();
         var agent=self.agent;
         if(!agent.isOnNavMesh) return;
         var enemy=VisibleEnemy();
@@ -88,7 +89,7 @@ public class BotBrain : MonoBehaviour
             var flat=Vector3.ProjectOnPlane(delta,Vector3.up);
             if(flat.sqrMagnitude>.001f)
                 transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(flat),tuning.turnRate*Time.deltaTime);
-            if(Time.time>=react && Time.time>=resumeFire && !self.Empty && Vector3.Dot(transform.forward,flat.normalized)>.9f)
+            if(Time.time>=react && Time.time>=resumeFire && !self.Empty && !self.Reloading && Vector3.Dot(transform.forward,flat.normalized)>.9f)
             {
                 self.usePlasma=self.bullets==0 || (delta.magnitude>4 && delta.magnitude<11 && self.cells>0);
                 if(self.usePlasma) delta.y-=.7f;

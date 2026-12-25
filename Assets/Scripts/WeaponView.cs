@@ -3,6 +3,7 @@ using UnityEngine.Rendering;
 
 public class WeaponView : MonoBehaviour
 {
+    public Fighter owner;
     Transform rifle, plasma;
     float kick, step;
     public bool Plasma => plasma.gameObject.activeSelf;
@@ -45,8 +46,9 @@ public class WeaponView : MonoBehaviour
         float speed = Mathf.Clamp01(new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical")).magnitude);
         step += speed * 10 * Time.deltaTime;
         kick = Mathf.MoveTowards(kick,0,Time.deltaTime * 6);
+        float dip=owner ? Mathf.Sin(owner.ReloadProgress*Mathf.PI) : 0;
         transform.localPosition = new Vector3(.087f + .004f * Mathf.Sin(step) * speed,
-            -.079f + .002f * Mathf.Sin(2*step) * speed, .152f - .016f * kick);
-        transform.localRotation = Quaternion.Euler(-3 - kick*5,-8,0);
+            -.079f + .002f * Mathf.Sin(2*step) * speed - .036f*dip, .152f - .016f * kick);
+        transform.localRotation = Quaternion.Euler(-3 - kick*5 + 13*dip,-8-12*dip,30*dip);
     }
 }

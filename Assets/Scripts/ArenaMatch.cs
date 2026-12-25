@@ -178,11 +178,12 @@ public class ArenaMatch : MonoBehaviour
             if(!f.Alive && Time.time>=f.respawnAt) Revive(f);
         bool hasInput=Cursor.lockState==CursorLockMode.Locked;
         if(Player.Alive) Player.Move(view,hasInput);
-        if(Player.Alive && hasInput)
+        if(Player.Alive)
         {
-            Player.weapon.ReadInput();
+            if(hasInput) Player.weapon.ReadInput();
             Player.SyncWeapon();
-            if(Input.GetMouseButton(0)) Player.Fire(view.forward);
+            if(hasInput && Input.GetKeyDown(KeyCode.R)) Player.Reload();
+            if(hasInput && Input.GetMouseButton(0)) Player.Fire(view.forward);
         }
         for(int i=1;i<fighters.Count;i++)
             if(fighters[i].Alive) fighters[i].brain.Think();

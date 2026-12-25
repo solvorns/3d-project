@@ -93,12 +93,67 @@ public static class MatchCheck
                 m.enabled=false;
                 Check(m.fighters.Count==6 && m.items.Count==7,"six fighters, seven pickups");
                 var f=m.Player;
+                f.Reload();
+                Check(!f.Reloading && f.Loaded==30 && f.Reserve==30 && f.OtherLoaded==4 && f.OtherReserve==4,"full magazines");
+                f.Fire(Vector3.up);
+                f.Reload();
+                Check(f.Reloading && f.Loaded==29 && f.Reserve==30,"manual reload started");
+                f.weapon.Select(true);
+                f.SyncWeapon();
+                Check(!f.Reloading && f.OtherLoaded==29 && f.OtherReserve==30,"switch cancels reload");
+                f.weapon.Select(false);
+                f.SyncWeapon();
+                f.Reload();
+                at=Time.time;
+                phase=10;
+                return;
+            }
+            if(phase==10 && Time.time-at>.3f)
+            {
+                var f=m.Player;
+                f.Fire(Vector3.up);
+                Check(f.Reloading && f.Loaded==29 && f.bullets==59,"fire blocked while reloading");
+                m.Pause(true);
+                at=Time.time;
+                phase=11;
+                return;
+            }
+            if(phase==11)
+            {
+                Check(m.Player.Reloading && Time.time==at,"reload paused");
+                m.Pause(false);
+                phase=12;
+                return;
+            }
+            if(phase==12)
+            {
+                var f=m.Player;
+                f.SyncWeapon();
+                if(f.Reloading) return;
+                Check(f.Loaded==30 && f.Reserve==29 && f.bullets==59,"partial reload preserves ammo");
+                f.cells=1;
+                f.weapon.Select(true);
+                f.SyncWeapon();
+                f.cells=3;
+                f.Fire(Vector3.up);
+                Check(f.Reloading && f.Loaded==0 && f.Reserve==2,"automatic Arc reload");
+                phase=13;
+                return;
+            }
+            if(phase==13)
+            {
+                var current=m.Player;
+                current.SyncWeapon();
+                if(current.Reloading) return;
+                Check(current.Loaded==2 && current.Reserve==0,"load remaining Arc reserve");
+                m.Begin();
+                var f=m.Player;
                 f.bullets=1; f.cells=1;
                 f.Fire(Vector3.up);
                 Check(f.bullets==0 && f.usePlasma,"auto switch to Arc");
                 f.Damage(m.fighters[1],75);
                 at=Time.time;
-                phase++;
+                phase=1;
                 return;
             }
             var p=m.Player;
@@ -124,8 +179,10 @@ public static class MatchCheck
                     Check(!item.Available,"collected "+kind);
                 }
                 Check(p.hp==60 && p.bullets==30 && !p.usePlasma,"heal and recover weapon");
+                Check(p.Reloading && p.Reserve==30,"pickup starts reload");
                 p.Damage(other,100);
                 p.Damage(other,100);
+                Check(!p.Reloading,"death cancels reload");
                 Check(p.deaths==1 && other.kills==1 && m.items.Count==8,"single kill and drop");
                 m.Pause(true);
                 at=Time.time;

@@ -117,7 +117,7 @@ public class ArenaHud : MonoBehaviour
         else
         {
             Label(x,y+77,420,36,"WASD   Move      SPACE   Jump      TAB   Scores",16,Soft);
-            Label(x,y+112,420,36,"LMB   Fire       1 / 2   or   Wheel   Switch",16,Soft);
+            Label(x,y+112,420,36,"LMB   Fire     R   Reload     1 / 2   or   Wheel   Switch",15,Soft);
             if(Button(x,y+185,420,"MAIN MENU")) { match.Menu(); return; }
         }
         Label(x,y+245,420,26,"MOUSE SENSITIVITY    "+match.sensitivity.ToString("0.0"),14,Soft);
@@ -170,14 +170,27 @@ public class ArenaHud : MonoBehaviour
         for(int i=1;i<10;i++) Box(48+31*i-1,y+65,2,16,Ink);
 
         bool arc=p.usePlasma;
-        int count=arc?p.cells:p.bullets;
+        int count=p.Loaded;
         Color accent=arc?Ice:Gold;
         Box(w-296,y,272,98,Ink);
         Box(w-29,y,5,98,accent);
-        Label(w-277,y+8,137,48,arc?"02   ARC":"01   RIVET",21,accent,TextAnchor.MiddleLeft);
-        Label(w-147,y,102,60,count.ToString(),43,count<=(arc?2:10)?Red:Color.white,TextAnchor.MiddleRight);
+        Label(w-277,y+8,120,48,arc?"02   ARC":"01   RIVET",20,accent,TextAnchor.MiddleLeft);
+        Label(w-175,y,61,60,count.ToString(),40,count<=(arc?1:6)?Red:Color.white,TextAnchor.MiddleRight);
+        Label(w-111,y+9,68,48,"/ "+p.Reserve,21,Soft,TextAnchor.MiddleRight);
         Label(w-276,y+56,229,32,arc?"1     RIVET":"2     ARC",16,Soft,TextAnchor.MiddleLeft);
-        Label(w-147,y+56,101,32,(arc?p.bullets:p.cells).ToString(),19,Soft,TextAnchor.MiddleRight);
+        Label(w-172,y+56,126,32,$"{p.OtherLoaded} / {p.OtherReserve}",19,Soft,TextAnchor.MiddleRight);
+        if(p.Reloading)
+        {
+            Box(w-296,y-44,272,42,Ink);
+            Label(w-294,y-43,268,34,$"RELOADING    {p.ReloadLeft:0.0} s",16,accent);
+            Box(w-296,y-7,272,5,Slate);
+            Box(w-296,y-7,272*p.ReloadProgress,5,accent);
+        }
+        else if(count<=(arc?1:6) && p.Reserve>0)
+        {
+            Box(w-296,y-39,272,37,Ink);
+            Label(w-296,y-39,272,37,"[ R ]   RELOAD",17,Gold);
+        }
 
         var cross=Time.time-p.hitAt<.15f ? Gold : Color.white;
         for(int i=-1;i<=1;i+=2)

@@ -9,6 +9,19 @@ public class Fighter : MonoBehaviour
     public int hp, kills, deaths, bullets, cells;
     public bool Empty => bullets==0 && cells==0;
     public bool usePlasma;
+    // Totals include loaded rounds. Reloading only redistributes the same ammo.
+    const int RifleSize=30, ArcSize=4;
+    int rifleLoaded, arcLoaded;
+    float reloadEnd;
+    bool reloadArc;
+    public int Loaded => usePlasma ? arcLoaded : rifleLoaded;
+    public int Reserve => (usePlasma ? cells : bullets)-Loaded;
+    public int OtherLoaded => usePlasma ? rifleLoaded : arcLoaded;
+    public int OtherReserve => (usePlasma ? bullets : cells)-OtherLoaded;
+    public bool Reloading => reloadEnd>0;
+    public float ReloadLeft => Mathf.Max(0,reloadEnd-Time.time);
+    float ReloadDuration => usePlasma ? 1.8f : 1.4f;
+    public float ReloadProgress => Reloading ? Mathf.Clamp01(1-ReloadLeft/ReloadDuration) : 0;
     public float hurtAt, hitAt, healedAt;
     public int previousHp;
     public float respawnAt;
@@ -44,9 +57,12 @@ public class Fighter : MonoBehaviour
         hurtAt = hitAt = healedAt = -10;
         bullets = 60;
         cells = 8;
+        rifleLoaded=RifleSize;
+        arcLoaded=ArcSize;
+        reloadEnd=0;
         usePlasma=false;
         nextShot=0;
-        if(weapon) { weapon.Select(false); weapon.gameObject.SetActive(true); }
+        if(weapon) { weapon.owner=this; weapon.Select(false); weapon.gameObject.SetActive(true); }
     }
 
     public void Move(Transform view,bool hasInput)
@@ -79,11 +95,31 @@ public class Fighter : MonoBehaviour
         if((flags & CollisionFlags.Below)!=0 && verticalSpeed<0) verticalSpeed=-2;
     }
 
+    public void Reload()
+    {
+        if(!Alive || !match.Running || Reloading || Reserve<=0 || Loaded>=(usePlasma?ArcSize:RifleSize)) return;
+        reloadArc=usePlasma;
+        reloadEnd=Time.time+ReloadDuration;
+        if(weapon) match.cues.Reload(this,false);
+    }
+
     public void SyncWeapon()
     {
+        if(!Alive || !match.Running) return;
+        rifleLoaded=Mathf.Min(rifleLoaded,bullets);
+        arcLoaded=Mathf.Min(arcLoaded,cells);
         if(weapon) usePlasma=weapon.Plasma;
         if(cells==0) usePlasma=false;
         else if(bullets==0) usePlasma=true;
+        if(Reloading && reloadArc!=usePlasma) reloadEnd=0;
+        if(Reloading && Time.time>=reloadEnd)
+        {
+            if(usePlasma) arcLoaded=Mathf.Min(ArcSize,cells);
+            else rifleLoaded=Mathf.Min(RifleSize,bullets);
+            reloadEnd=0;
+            if(weapon) match.cues.Reload(this,true);
+        }
+        if(Loaded==0 && !Empty) Reload();
         if(weapon)
         {
             if(weapon.Plasma!=usePlasma) weapon.Select(usePlasma);
@@ -95,6 +131,7 @@ public class Fighter : MonoBehaviour
     {
         if (!match.Running || !Alive || Time.time < nextShot) return;
         SyncWeapon();
+        if(Reloading) return;
         if(Empty)
         {
             if(weapon) match.cues.Empty(this);
@@ -103,7 +140,8 @@ public class Fighter : MonoBehaviour
         }
         bool plasma = usePlasma;
         match.cues.Fire(this,plasma);
-        if(plasma) cells--; else bullets--;
+        if(plasma) { cells--; arcLoaded--; }
+        else { bullets--; rifleLoaded--; }
         nextShot = Time.time + (plasma ? .8f : .1f);
         if (weapon) weapon.Recoil();
         var muzzle = weapon ? weapon.Muzzle.position : robot.Muzzle.position;
@@ -143,6 +181,7 @@ public class Fighter : MonoBehaviour
         hp = Mathf.Max(0,hp-amount);
         if (Alive) return;
         deaths++;
+        reloadEnd=0;
         respawnAt = Time.time + 3;
         if (body) body.enabled = false;
         gameObject.SetActive(false);
