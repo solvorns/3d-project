@@ -72,9 +72,9 @@ public class Fighter : MonoBehaviour
         {
             transform.Rotate(0,Input.GetAxis("Mouse X")*match.sensitivity,0);
             pitch=Mathf.Clamp(pitch-Input.GetAxis("Mouse Y")*match.sensitivity,-85,85);
-            wish=transform.TransformDirection(new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical")));
+            wish=transform.TransformDirection(match.controls.Movement);
         }
-        Simulate(wish,hasInput && Input.GetKeyDown(KeyCode.Space),Time.deltaTime);
+        Simulate(wish,hasInput && match.controls.Pressed(Bind.Jump),Time.deltaTime);
         view.SetPositionAndRotation(Eye,transform.rotation*Quaternion.Euler(pitch,0,0));
     }
 

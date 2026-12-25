@@ -34,16 +34,17 @@ public class WeaponView : MonoBehaviour
 
     public void ReadInput()
     {
-        if (Input.GetKeyDown(KeyCode.Alpha1)) Select(false);
-        if (Input.GetKeyDown(KeyCode.Alpha2)) Select(true);
-        if (Input.mouseScrollDelta.y != 0) Select(!Plasma);
+        var controls=owner.match.controls;
+        if (controls.Pressed(Bind.Rivet)) Select(false);
+        if (controls.Pressed(Bind.Arc)) Select(true);
+        if (controls.Pressed(Bind.Switch) || (controls.wheel && Input.mouseScrollDelta.y!=0)) Select(!Plasma);
     }
 
     public void Recoil() => kick = Plasma ? 1f : .52f;
 
     void LateUpdate()
     {
-        float speed = Mathf.Clamp01(new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical")).magnitude);
+        float speed = owner && owner.match.Running ? Mathf.Clamp01(owner.match.controls.Movement.magnitude) : 0;
         step += speed * 10 * Time.deltaTime;
         kick = Mathf.MoveTowards(kick,0,Time.deltaTime * 6);
         float dip=owner ? Mathf.Sin(owner.ReloadProgress*Mathf.PI) : 0;

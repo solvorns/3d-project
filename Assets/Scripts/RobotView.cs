@@ -16,7 +16,7 @@ public class RobotView : MonoBehaviour
         right = model.Find("RightLeg");
         chest = model.Find("Carapace");
         Muzzle = chest.Find("Muzzle");
-        string[] colors = {"Vermilion","Marine","Jade","Violet","Ceramic"};
+        string[] colors = {"Vermilion","Marine","Jade","Violet","Ceramic","Amber","Ion","Brass","Alloy","Gunmetal"};
         var paint = Resources.Load<Material>("Armory/" + colors[colorIndex]);
         foreach (var mesh in model.GetComponentsInChildren<MeshRenderer>())
         {

@@ -68,7 +68,7 @@ public class Supply : MonoBehaviour
             if(f.weapon)
             {
                 f.match.cues.Collect(f);
-                f.match.notice = hp!=f.hp ? "+"+(f.hp-hp)+" HP" :
+                f.match.notice = hp!=f.hp ? "+"+(f.hp-hp)+f.match.Local(" HP"," ЗДОРОВЬЯ") :
                     ((ammo!=f.bullets ? "+"+(f.bullets-ammo)+" RIVET   ":"")+
                      (cells!=f.cells ? "+"+(f.cells-cells)+" ARC":"")).Trim();
                 f.match.noticeUntil=Time.time+1.6f;

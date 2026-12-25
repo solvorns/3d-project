@@ -16,6 +16,62 @@ public static class MatchCheck
     static float firstShot;
     static readonly int[] shots = new int[3];
 
+    static void CheckControls()
+    {
+        int forward=2*(int)Bind.Forward, jump=2*(int)Bind.Jump, fire=2*(int)Bind.Fire;
+        var defaults=new ArenaControls();
+        var edit=defaults.Copy();
+        Check(edit.Assign(jump,KeyCode.W) && edit[forward]==KeyCode.Space &&
+            edit[jump]==KeyCode.W && defaults[forward]==KeyCode.W,"swap keys in draft only");
+        Check(!edit.Assign(jump+1,KeyCode.Space) && edit[forward]==KeyCode.Space &&
+            !edit.Assign(jump,KeyCode.Escape) && !edit.Assign(jump,KeyCode.None),
+            "protect primary bindings and Escape");
+        Check(edit.Assign(fire+1,KeyCode.Mouse4) && edit.Assign(forward+1,KeyCode.None),
+            "add mouse button and clear alternate");
+        edit.wheel=false;
+        var saved=ArenaControls.Decode(JsonUtility.ToJson(edit));
+        Check(!saved.wheel && saved[fire+1]==KeyCode.Mouse4 && saved[forward+1]==KeyCode.None &&
+            saved[forward]==KeyCode.Space && saved[jump]==KeyCode.W,"controls round trip");
+        Check(ArenaControls.Decode("{\"keys\":[]}")[jump]==KeyCode.Space,"invalid layout fallback");
+    }
+
+    static void CheckLanguage()
+    {
+        const string key="Arena.Language";
+        bool initial=m.Russian;
+        bool hadSetting=PlayerPrefs.HasKey(key);
+        try
+        {
+            foreach(bool ru in new[]{!initial,initial})
+            {
+                m.SetLanguage(ru);
+                Check(m.Local("Play","Играть")== (ru?"Играть":"Play") &&
+                    PlayerPrefs.GetString(key)==(ru?"ru":"en"),ru?"Russian":"English");
+            }
+        }
+        finally
+        {
+            m.SetLanguage(initial);
+            if(!hadSetting) { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); }
+        }
+    }
+
+    static void CheckRosters()
+    {
+        for(int count=1;count<=ArenaMatch.MaxBots;count++)
+        {
+            m.botCount=count;
+            m.Begin();
+            Check(m.fighters.Count==count+1 &&
+                m.fighters.Skip(1).All(f=>f.agent.isOnNavMesh) &&
+                m.fighters.Skip(1).Select(f=>f.name).Distinct().Count()==count &&
+                m.fighters.All(f=>m.fighters.All(g=>f==g ||
+                    Vector3.Distance(f.transform.position,g.transform.position)>=5)),
+                (m.Industrial?"Foundry":"Courtyard")+" bots "+count);
+            m.Menu();
+        }
+    }
+
     // Same line of sight, distance and stationary target for each difficulty.
     static void CheckDifficulty()
     {
@@ -23,7 +79,11 @@ public static class MatchCheck
         lastFrame=Time.frameCount;
         if(phase==0)
         {
-            if(tier==0) Check(m.difficulty==ArenaMatch.Difficulty.Medium,"default Medium");
+            if(tier==0)
+            {
+                CheckLanguage();
+                Check(m.difficulty==ArenaMatch.Difficulty.Medium,"default Medium");
+            }
             m.difficulty=(ArenaMatch.Difficulty)tier;
             m.Begin();
             m.enabled=false;
@@ -66,6 +126,7 @@ public static class MatchCheck
 
     public static void Run()
     {
+        CheckControls();
         EditorSceneManager.OpenScene("Assets/Scenes/Arena.unity");
         ArenaSetup.Check();
         SessionState.SetBool(Key,true);
@@ -215,6 +276,28 @@ public static class MatchCheck
                 Check(m.difficulty==ArenaMatch.Difficulty.Medium,"difficulty preserved on replay");
                 m.Menu();
                 Check(m.fighters.Count==0 && m.state==ArenaMatch.State.Menu,"return to menu");
+                CheckRosters();
+                m.SelectMap(true);
+                FoundryBuilder.Check(UnityEngine.Object.FindObjectOfType<Foundry>());
+                CheckRosters();
+                m.minutes=1;
+                m.Begin();
+                Check(m.Industrial && m.spawnPoints.Length==10 && m.items.Count==13 &&
+                    m.fighters.Skip(1).All(f=>f.agent.isOnNavMesh),"Foundry start");
+                Time.timeScale=4;
+                phase=6;
+            }
+            else if(phase==6 && m.state==ArenaMatch.State.Results)
+            {
+                Check(m.fighters.Skip(1).Sum(f=>f.deaths)>0,"Foundry combat");
+                m.Begin();
+                Check(m.Industrial && m.items.Count==13 && m.fighters.Count==11,"Foundry replay");
+                m.Menu();
+                m.SelectMap(false);
+                m.botCount=1;
+                m.Begin();
+                Check(!m.Industrial && m.items.Count==7 && m.spawnPoints.Length==8 && m.fighters.Count==2 &&
+                    m.fighters.Skip(1).All(f=>f.agent.isOnNavMesh),"back to Courtyard");
                 Finish(0);
             }
         }
