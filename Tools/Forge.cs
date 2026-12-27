@@ -5,7 +5,8 @@ using UnityEditor.SceneManagement;
 
 public static class Forge
 {
-    const string Dir = "Assets/Resources/Armory/";
+    const string Root = "Assets/Resources/";
+    static string ModelDir(string name) => Root + (name == "Warden" ? "Robots/" : "Weapons/");
     const int Dark=0, Iron=1, Paint=2, Edge=3, Gold=4, Hot=5, Glow=6, Ivory=7;
     static readonly List<Material> palette = new List<Material>();
     static readonly List<Vector3> vertices = new List<Vector3>();
@@ -25,7 +26,8 @@ public static class Forge
         }
         mesh.RecalculateNormals();
         mesh.RecalculateBounds();
-        var saved=AssetDatabase.LoadAssetAtPath<Mesh>(Dir+name+".asset");
+        string path=ModelDir(parent.name)+"Meshes/"+name+".asset";
+        var saved=AssetDatabase.LoadAssetAtPath<Mesh>(path);
         if(saved)
         {
             EditorUtility.CopySerialized(mesh,saved);
@@ -33,7 +35,7 @@ public static class Forge
             Object.DestroyImmediate(mesh);
             mesh=saved;
         }
-        else AssetDatabase.CreateAsset(mesh,Dir+name+".asset");
+        else AssetDatabase.CreateAsset(mesh,path);
         node.AddComponent<MeshFilter>().sharedMesh=mesh;
         node.AddComponent<MeshRenderer>().sharedMaterials=mats.ToArray();
         vertices.Clear();
@@ -87,7 +89,7 @@ public static class Forge
         => Part(c,x,y,z,diameter,diameter,length,sides:10);
     static void Save(GameObject obj)
     {
-        PrefabUtility.SaveAsPrefabAsset(obj,Dir+obj.name+".prefab");
+        PrefabUtility.SaveAsPrefabAsset(obj,ModelDir(obj.name)+obj.name+".prefab");
         Object.DestroyImmediate(obj);
     }
     static void Gun(bool plasma)
@@ -190,14 +192,15 @@ public static class Forge
     public static void BuildBuck() => BuildModels(true);
     static void BuildModels(bool buckOnly)
     {
-        if(!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets","Resources");
-        if(!AssetDatabase.IsValidFolder("Assets/Resources/Armory")) AssetDatabase.CreateFolder("Assets/Resources","Armory");
+        foreach(var folder in new[]{"Materials","Robots/Meshes","Weapons/Meshes"})
+            System.IO.Directory.CreateDirectory(Root+folder);
+        AssetDatabase.Refresh();
         palette.Clear();
         string[] names={"Carbon","Gunmetal","Vermilion","Alloy","Brass","Amber","Ion","Ceramic","Marine","Jade","Violet"};
         string[] colors={"181F2B","465364","EA4726","8897A5","F4A634","FFDB58","35FAFF","ECE2C9","2784F8","1BC392","9A56F5"};
         for(int i=0;i<names.Length;i++)
         {
-            var saved=AssetDatabase.LoadAssetAtPath<Material>(Dir+names[i]+".mat");
+            var saved=AssetDatabase.LoadAssetAtPath<Material>(Root+"Materials/"+names[i]+".mat");
             if(saved) { palette.Add(saved); continue; }
             ColorUtility.TryParseHtmlString("#"+colors[i],out var color);
             var mat=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=color,name=names[i]};
@@ -210,7 +213,7 @@ public static class Forge
                 mat.SetColor("_EmissionColor",color.linear*2.2f);
             }
             palette.Add(mat);
-            AssetDatabase.CreateAsset(mat,Dir+names[i]+".mat");
+            AssetDatabase.CreateAsset(mat,Root+"Materials/"+names[i]+".mat");
         }
         Buck();
         if(buckOnly) { AssetDatabase.SaveAssets(); return; }
@@ -242,7 +245,7 @@ public static class Forge
         var tex=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
         void Place(string name,Vector3 position,Vector3 rotation,float size)
         {
-            var obj=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Dir+name+".prefab"));
+            var obj=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(ModelDir(name)+name+".prefab"));
             obj.transform.SetPositionAndRotation(position,Quaternion.Euler(rotation));
             obj.transform.localScale=Vector3.one*size;
         }
