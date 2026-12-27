@@ -152,17 +152,17 @@ public static class MatchCheck
                 m.Begin();
                 // Isolate scripted damage and pickups from bot fire until the live match starts.
                 m.enabled=false;
-                Check(m.fighters.Count==6 && m.items.Count==7,"six fighters, seven pickups");
+                Check(m.fighters.Count==6 && m.items.Count==9,"six fighters, nine pickups");
                 var f=m.Player;
                 f.Reload();
-                Check(!f.Reloading && f.Loaded==30 && f.Reserve==30 && f.OtherLoaded==4 && f.OtherReserve==4,"full magazines");
+                Check(!f.Reloading && f.Loaded==30 && f.Reserve==30 && f.Magazine(Gun.Arc)==4 && f.cells==8 && f.Magazine(Gun.Buck)==2 && f.shells==12,"full magazines");
                 f.Fire(Vector3.up);
                 f.Reload();
                 Check(f.Reloading && f.Loaded==29 && f.Reserve==30,"manual reload started");
-                f.weapon.Select(true);
+                f.weapon.Select(Gun.Arc);
                 f.SyncWeapon();
-                Check(!f.Reloading && f.OtherLoaded==29 && f.OtherReserve==30,"switch cancels reload");
-                f.weapon.Select(false);
+                Check(!f.Reloading && f.Magazine(Gun.Rivet)==29 && f.bullets==59,"switch cancels reload");
+                f.weapon.Select(Gun.Rivet);
                 f.SyncWeapon();
                 f.Reload();
                 at=Time.time;
@@ -193,7 +193,7 @@ public static class MatchCheck
                 if(f.Reloading) return;
                 Check(f.Loaded==30 && f.Reserve==29 && f.bullets==59,"partial reload preserves ammo");
                 f.cells=1;
-                f.weapon.Select(true);
+                f.weapon.Select(Gun.Arc);
                 f.SyncWeapon();
                 f.cells=3;
                 f.Fire(Vector3.up);
@@ -209,9 +209,25 @@ public static class MatchCheck
                 Check(current.Loaded==2 && current.Reserve==0,"load remaining Arc reserve");
                 m.Begin();
                 var f=m.Player;
+                f.weapon.Select(Gun.Buck);
+                var dummy=m.fighters[1];
+                dummy.agent.Warp(new Vector3(0,4,2));
+                f.GetComponent<CharacterController>().enabled=false;
+                f.transform.position=new Vector3(0,4,0);
+                Physics.SyncTransforms();
+                f.Fire(Vector3.forward);
+                Check(!dummy.Alive && f.kills==1,"close-range Buck hit");
+                Check(f.gun==Gun.Buck && f.Loaded==1 && f.Reserve==10 && f.shells==11 &&
+                    f.bullets==60 && f.cells==8,"Buck spends exactly one shell");
+                var box=m.items.First(item=>item.kind==Supply.Kind.Shells);
+                box.transform.position=f.transform.position;
+                box.Tick(m.fighters);
+                Check(f.shells==17 && f.Reserve==16 && !box.Available,"Buck shell pickup");
+                m.Begin();
+                f=m.Player;
                 f.bullets=1; f.cells=1;
                 f.Fire(Vector3.up);
-                Check(f.bullets==0 && f.usePlasma,"auto switch to Arc");
+                Check(f.bullets==0 && f.gun==Gun.Arc,"auto switch to Arc");
                 f.Damage(m.fighters[1],75);
                 at=Time.time;
                 phase=1;
@@ -221,10 +237,17 @@ public static class MatchCheck
             if(phase==1 && Time.time-at>.21f)
             {
                 p.Fire(Vector3.up);
-                Check(p.Empty,"both weapons empty");
+                Check(p.gun==Gun.Buck && p.Loaded==2,"auto switch to Buck");
+                p.shells=1;
                 phase++;
             }
             else if(phase==2 && Time.time-at>1.1f)
+            {
+                p.Fire(Vector3.up);
+                Check(p.Empty && p.Loaded==0,"last shell spent");
+                phase=20;
+            }
+            else if(phase==20 && Time.time-at>1.8f)
             {
                 var other=m.fighters[1];
                 var before=other.hp;
@@ -239,15 +262,15 @@ public static class MatchCheck
                     item.transform.position=pos;
                     Check(!item.Available,"collected "+kind);
                 }
-                Check(p.hp==60 && p.bullets==30 && !p.usePlasma,"heal and recover weapon");
+                Check(p.hp==60 && p.bullets==30 && p.gun==Gun.Rivet,"heal and recover weapon");
                 Check(p.Reloading && p.Reserve==30,"pickup starts reload");
                 p.Damage(other,100);
                 p.Damage(other,100);
                 Check(!p.Reloading,"death cancels reload");
-                Check(p.deaths==1 && other.kills==1 && m.items.Count==8,"single kill and drop");
+                Check(p.deaths==1 && other.kills==1 && m.items.Count==10,"single kill and drop");
                 m.Pause(true);
                 at=Time.time;
-                phase++;
+                phase=3;
             }
             else if(phase==3)
             {
@@ -260,7 +283,7 @@ public static class MatchCheck
             else if(phase==4 && (p.Alive || Time.time-at>5))
             {
                 Debug.Log($"Respawn: alive={p.Alive}, elapsed={Time.time-at}, ammo={p.bullets}/{p.cells}");
-                Check(p.Alive && Time.time-at>=2.99f && p.bullets==60 && p.cells==8,"respawn with both weapons");
+                Check(p.Alive && Time.time-at>=2.99f && p.bullets==60 && p.cells==8 && p.shells==12,"respawn with all weapons");
                 phase++;
             }
             else if(phase==5 && m.state==ArenaMatch.State.Results)
@@ -272,7 +295,7 @@ public static class MatchCheck
                 m.minutes=10;
                 m.Begin();
                 Check(m.remaining==600 && m.fighters.All(f=>f.kills==0 && f.deaths==0 && f.hp==100)
-                    && m.items.Count==7 && !UnityEngine.Object.FindObjectOfType<PlasmaBolt>(),"clean replay");
+                    && m.items.Count==9 && !UnityEngine.Object.FindObjectOfType<PlasmaBolt>(),"clean replay");
                 Check(m.difficulty==ArenaMatch.Difficulty.Medium,"difficulty preserved on replay");
                 m.Menu();
                 Check(m.fighters.Count==0 && m.state==ArenaMatch.State.Menu,"return to menu");
@@ -282,7 +305,7 @@ public static class MatchCheck
                 CheckRosters();
                 m.minutes=1;
                 m.Begin();
-                Check(m.Industrial && m.spawnPoints.Length==10 && m.items.Count==13 &&
+                Check(m.Industrial && m.spawnPoints.Length==10 && m.items.Count==15 &&
                     m.fighters.Skip(1).All(f=>f.agent.isOnNavMesh),"Foundry start");
                 Time.timeScale=4;
                 phase=6;
@@ -291,12 +314,12 @@ public static class MatchCheck
             {
                 Check(m.fighters.Skip(1).Sum(f=>f.deaths)>0,"Foundry combat");
                 m.Begin();
-                Check(m.Industrial && m.items.Count==13 && m.fighters.Count==11,"Foundry replay");
+                Check(m.Industrial && m.items.Count==15 && m.fighters.Count==11,"Foundry replay");
                 m.Menu();
                 m.SelectMap(false);
                 m.botCount=1;
                 m.Begin();
-                Check(!m.Industrial && m.items.Count==7 && m.spawnPoints.Length==8 && m.fighters.Count==2 &&
+                Check(!m.Industrial && m.items.Count==9 && m.spawnPoints.Length==8 && m.fighters.Count==2 &&
                     m.fighters.Skip(1).All(f=>f.agent.isOnNavMesh),"back to Courtyard");
                 Finish(0);
             }

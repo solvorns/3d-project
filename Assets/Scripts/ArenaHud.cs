@@ -115,6 +115,7 @@ public class ArenaHud : MonoBehaviour
             case Bind.Scores: return T("Scores","Таблица счёта");
             case Bind.Fire: return T("Fire","Огонь");
             case Bind.Reload: return T("Reload","Перезарядка");
+            case Bind.Buck: return T("Buck shotgun","Дробовик Buck");
             case Bind.Switch: return T("Switch weapon","Смена оружия");
             default: return action.ToString();
         }
@@ -204,17 +205,20 @@ public class ArenaHud : MonoBehaviour
             float left=x+column*522;
             Label(left+177,y+94,133,26,T("PRIMARY","ОСНОВНАЯ"),14,Soft);
             Label(left+318,y+94,124,26,T("ALTERNATE","ВТОРАЯ"),14,Soft);
-            for(int row=0;row<6;row++)
+            for(int row=0;row<(column==0?6:7);row++)
             {
-                float top=y+126+row*53;
+                float top=y+126+row*47;
                 int action=column*6+row;
-                if(action==11)
+                if(action==12)
                 {
                     Label(left,top,175,44,T("Wheel switch","Смена колесом"),17,Soft,TextAnchor.MiddleLeft);
                     if(Button(left+177,top,317,draft.wheel?T("ON","ВКЛ"):T("OFF","ВЫКЛ"),draft.wheel))
                         draft.wheel=!draft.wheel;
                     continue;
                 }
+                // Keep saved key slots stable while grouping the three weapons.
+                if(action==(int)Bind.Switch) action=(int)Bind.Buck;
+                else if(action==(int)Bind.Buck) action=(int)Bind.Switch;
                 Label(left,top,175,44,ActionName((Bind)action),17,Color.white,TextAnchor.MiddleLeft);
                 int alt=action*2+1;
                 for(int slot=alt-1;slot<=alt;slot++)
@@ -255,6 +259,16 @@ public class ArenaHud : MonoBehaviour
         AudioListener.volume=GUI.HorizontalSlider(new Rect(x,y+89,420,22),AudioListener.volume,0,1);
     }
 
+    void QuitButton(float x,float y)
+    {
+        if(!Button(x,y,204,T("QUIT GAME","ВЫХОД ИЗ ИГРЫ"))) return;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying=false;
+#else
+        Application.Quit();
+#endif
+    }
+
     void Panel(bool menu)
     {
         if(menu)
@@ -289,7 +303,8 @@ public class ArenaHud : MonoBehaviour
             Options(right,top+276);
             Box(left,top+403,880,2,Slate);
             Label(left,top+357,420,34,T("FREE FOR ALL    /    FIGHTERS  ","КАЖДЫЙ ЗА СЕБЯ    /    БОЙЦОВ  ")+(match.botCount+1),15,Soft);
-            if(Button(left,top+434,420,T("CONTROLS","УПРАВЛЕНИЕ"))) OpenControls();
+            QuitButton(left,top+434);
+            if(Button(left+216,top+434,204,T("CONTROLS","УПРАВЛЕНИЕ"))) OpenControls();
             if(Button(right,top+434,420,T("PLAY","ИГРАТЬ"),true))
             {
                 GUI.FocusControl(null);
@@ -302,7 +317,8 @@ public class ArenaHud : MonoBehaviour
         Box(x-30,y-20,480,5,Mint);
         Label(x,y,420,65,T("PAUSED","ПАУЗА"),40,Color.white);
         if(Button(x,y+100,420,T("CONTROLS","УПРАВЛЕНИЕ"))) OpenControls();
-        if(Button(x,y+168,420,T("MAIN MENU","ГЛАВНОЕ МЕНЮ"))) { match.Menu(); return; }
+        if(Button(x,y+168,204,T("MAIN MENU","ГЛАВНОЕ МЕНЮ"))) { match.Menu(); return; }
+        QuitButton(x+216,y+168);
         Options(x,y+235);
         if(Button(x,y+375,420,T("RESUME","ПРОДОЛЖИТЬ"),true)) match.Pause(false);
     }
@@ -344,16 +360,26 @@ public class ArenaHud : MonoBehaviour
         if(p.hp>0) Box(48,y+65,3.1f*p.hp,16,hp);
         for(int i=1;i<10;i++) Box(48+31*i-1,y+65,2,16,Ink);
 
-        bool arc=p.usePlasma;
+        y-=26;
         int count=p.Loaded;
-        Color accent=arc?Ice:Gold;
-        Box(w-296,y,272,98,Ink);
-        Box(w-29,y,5,98,accent);
-        Label(w-277,y+8,120,48,arc?Key(Bind.Arc)+"   ARC":Key(Bind.Rivet)+"   RIVET",20,accent,TextAnchor.MiddleLeft);
-        Label(w-175,y,61,60,count.ToString(),40,count<=(arc?1:6)?Red:Color.white,TextAnchor.MiddleRight);
+        int low=p.gun==Gun.Rivet ? 6 : 1;
+        Color accent=p.gun==Gun.Buck ? Red : p.gun==Gun.Arc ? Ice : Gold;
+        string Caption(Gun g) => g==Gun.Buck ? Key(Bind.Buck)+"   BUCK" :
+            g==Gun.Arc ? Key(Bind.Arc)+"   ARC" : Key(Bind.Rivet)+"   RIVET";
+        Box(w-296,y,272,124,Ink);
+        Box(w-29,y,5,124,accent);
+        Label(w-277,y+8,110,48,Caption(p.gun),20,accent,TextAnchor.MiddleLeft);
+        Label(w-175,y,61,60,count.ToString(),40,count<=low?Red:Color.white,TextAnchor.MiddleRight);
         Label(w-111,y+9,68,48,"/ "+p.Reserve,21,Soft,TextAnchor.MiddleRight);
-        Label(w-276,y+56,103,32,arc?Key(Bind.Rivet)+"   RIVET":Key(Bind.Arc)+"   ARC",16,Soft,TextAnchor.MiddleLeft);
-        Label(w-172,y+56,126,32,$"{p.OtherLoaded} / {p.OtherReserve}",19,Soft,TextAnchor.MiddleRight);
+        float row=y+55;
+        for(int i=0;i<3;i++)
+        {
+            var g=(Gun)i;
+            if(g==p.gun) continue;
+            Label(w-276,row,103,30,Caption(g),16,Soft,TextAnchor.MiddleLeft);
+            Label(w-172,row,126,30,$"{p.Magazine(g)} / {p.Total(g)-p.Magazine(g)}",19,Soft,TextAnchor.MiddleRight);
+            row+=29;
+        }
         if(p.Reloading)
         {
             Box(w-296,y-44,272,42,Ink);
@@ -361,17 +387,18 @@ public class ArenaHud : MonoBehaviour
             Box(w-296,y-7,272,5,Slate);
             Box(w-296,y-7,272*p.ReloadProgress,5,accent);
         }
-        else if(count<=(arc?1:6) && p.Reserve>0)
+        else if(count<=low && p.Reserve>0)
         {
             Box(w-296,y-39,272,37,Ink);
             Label(w-296,y-39,272,37,"[ "+Key(Bind.Reload)+" ]"+T("   RELOAD","   ПЕРЕЗАРЯДИТЬ"),17,Gold);
         }
 
+        int gap=p.gun==Gun.Buck ? 22 : 9;
         var cross=Time.time-p.hitAt<.15f ? Gold : Color.white;
         for(int i=-1;i<=1;i+=2)
         {
-            Box(cx+i*9-4,cy-2,9,4,Ink); Box(cx-2,cy+i*9-4,4,9,Ink);
-            Box(cx+i*9-3,cy-1,7,2,cross); Box(cx-1,cy+i*9-3,2,7,cross);
+            Box(cx+i*gap-4,cy-2,9,4,Ink); Box(cx-2,cy+i*gap-4,4,9,Ink);
+            Box(cx+i*gap-3,cy-1,7,2,cross); Box(cx-1,cy+i*gap-3,2,7,cross);
         }
         if(p.Empty) Hint(p,false);
         else if(p.hp<=30) Hint(p,true);

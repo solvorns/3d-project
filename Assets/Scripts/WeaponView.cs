@@ -1,19 +1,22 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
+public enum Gun { Rivet, Arc, Buck }
+
 public class WeaponView : MonoBehaviour
 {
     public Fighter owner;
-    Transform rifle, plasma;
+    Transform rifle, plasma, buck;
     float kick, step;
-    public bool Plasma => plasma.gameObject.activeSelf;
+    public Gun Selected { get; private set; }
     public Transform Muzzle { get; private set; }
 
     void Awake()
     {
         rifle = Mount("Rivet");
         plasma = Mount("Arc");
-        Select(false);
+        buck = Mount("Buck");
+        Select(Gun.Rivet);
     }
 
     Transform Mount(string model)
@@ -24,23 +27,35 @@ public class WeaponView : MonoBehaviour
         return gun;
     }
 
-    public void Select(bool usePlasma)
+    public void Select(Gun gun)
     {
-        rifle.gameObject.SetActive(!usePlasma);
-        plasma.gameObject.SetActive(usePlasma);
-        Muzzle = (usePlasma ? plasma : rifle).Find("Muzzle");
-        kick = 0;
+        Selected=gun;
+        rifle.gameObject.SetActive(gun==Gun.Rivet);
+        plasma.gameObject.SetActive(gun==Gun.Arc);
+        buck.gameObject.SetActive(gun==Gun.Buck);
+        Muzzle=(gun==Gun.Buck ? buck : gun==Gun.Arc ? plasma : rifle).Find("Muzzle");
+        kick=0;
     }
 
     public void ReadInput()
     {
         var controls=owner.match.controls;
-        if (controls.Pressed(Bind.Rivet)) Select(false);
-        if (controls.Pressed(Bind.Arc)) Select(true);
-        if (controls.Pressed(Bind.Switch) || (controls.wheel && Input.mouseScrollDelta.y!=0)) Select(!Plasma);
+        if(controls.Pressed(Bind.Rivet)) Select(Gun.Rivet);
+        if(controls.Pressed(Bind.Arc)) Select(Gun.Arc);
+        if(controls.Pressed(Bind.Buck)) Select(Gun.Buck);
+        float wheel=controls.wheel ? Input.mouseScrollDelta.y : 0;
+        if(controls.Pressed(Bind.Switch) || wheel!=0)
+        {
+            int step=wheel>0 ? 2 : 1;
+            for(int i=1;i<=3;i++)
+            {
+                var next=(Gun)(((int)Selected+i*step)%3);
+                if(owner.Total(next)>0) { Select(next); break; }
+            }
+        }
     }
 
-    public void Recoil() => kick = Plasma ? 1f : .52f;
+    public void Recoil() => kick = Selected==Gun.Buck ? 1.55f : Selected==Gun.Arc ? 1f : .52f;
 
     void LateUpdate()
     {

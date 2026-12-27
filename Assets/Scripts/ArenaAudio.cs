@@ -3,11 +3,12 @@ using UnityEngine;
 // Short feedback cues generated once per scene, shared by every fighter.
 public class ArenaAudio : MonoBehaviour
 {
-    AudioClip shot, pulse, impact, pickup, empty, explosion, latch;
+    AudioClip shot, buck, pulse, impact, pickup, empty, explosion, latch;
 
     void Awake()
     {
         shot=Tone("Rivet",.11f,165,48,.65f);
+        buck=Tone("Buck",.34f,118,32,.78f);
         pulse=Tone("Arc",.33f,820,75,.08f);
         impact=Tone("Hit",.08f,1460,760,.16f);
         pickup=Tone("Supply",.21f,520,1150,0);
@@ -34,9 +35,9 @@ public class ArenaAudio : MonoBehaviour
         return clip;
     }
 
-    public void Fire(Fighter fighter,bool plasma)
+    public void Fire(Fighter fighter,Gun gun)
     {
-        fighter.sound.PlayOneShot(plasma?pulse:shot,fighter.weapon ? .29f : .18f);
+        fighter.sound.PlayOneShot(gun==Gun.Buck ? buck : gun==Gun.Arc ? pulse : shot,fighter.weapon ? .29f : .18f);
     }
     public void Hit(Fighter fighter) => fighter.sound.PlayOneShot(impact,.21f);
     public void Collect(Fighter fighter) => fighter.sound.PlayOneShot(pickup,.28f);
@@ -56,6 +57,6 @@ public class ArenaAudio : MonoBehaviour
 
     void OnDestroy()
     {
-        foreach(var clip in new[]{shot,pulse,impact,pickup,empty,explosion,latch}) Destroy(clip);
+        foreach(var clip in new[]{shot,buck,pulse,impact,pickup,empty,explosion,latch}) Destroy(clip);
     }
 }

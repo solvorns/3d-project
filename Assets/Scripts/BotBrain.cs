@@ -91,8 +91,11 @@ public class BotBrain : MonoBehaviour
                 transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(flat),tuning.turnRate*Time.deltaTime);
             if(Time.time>=react && Time.time>=resumeFire && !self.Empty && !self.Reloading && Vector3.Dot(transform.forward,flat.normalized)>.9f)
             {
-                self.usePlasma=self.bullets==0 || (delta.magnitude>4 && delta.magnitude<11 && self.cells>0);
-                if(self.usePlasma) delta.y-=.7f;
+                float distance=delta.magnitude;
+                self.gun=self.shells>0 && distance<=4 ? Gun.Buck :
+                    self.cells>0 && (self.bullets==0 || distance>4 && distance<11) ? Gun.Arc :
+                    self.bullets>0 ? Gun.Rivet : Gun.Buck;
+                if(self.gun==Gun.Arc) delta.y-=.7f;
                 int bullets=self.bullets, cells=self.cells;
                 self.Fire((delta.normalized+Random.insideUnitSphere*tuning.spread).normalized);
                 // Count shots fired, not frames spent holding the trigger.
@@ -113,7 +116,11 @@ public class BotBrain : MonoBehaviour
         {
             if(!item.Useful(self)) continue;
             bool health=item.kind==Supply.Kind.Health;
-            if(health ? self.hp>=40 || self.Empty : self.bullets>10 && self.cells>1) continue;
+            if(health && (self.hp>=40 || self.Empty)) continue;
+            if(item.kind==Supply.Kind.Shells && self.shells>2) continue;
+            if(item.kind==Supply.Kind.Bullets && self.bullets>10) continue;
+            if(item.kind==Supply.Kind.Plasma && self.cells>1) continue;
+            if(item.kind==Supply.Kind.Drop && self.bullets>10 && self.cells>1 && self.shells>2) continue;
             float cost=(item.transform.position-transform.position).sqrMagnitude;
             if(health) cost*=.3f;
             if(cost<nearest) { nearest=cost; supply=item; }

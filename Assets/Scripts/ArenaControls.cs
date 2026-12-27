@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public enum Bind { Forward, Back, Left, Right, Jump, Scores, Fire, Reload, Rivet, Arc, Switch }
+public enum Bind { Forward, Back, Left, Right, Jump, Scores, Fire, Reload, Rivet, Arc, Switch, Buck }
 
 [Serializable]
 public sealed class ArenaControls
@@ -16,7 +16,7 @@ public sealed class ArenaControls
         KeyCode.Space,KeyCode.None, KeyCode.Tab,KeyCode.None,
         KeyCode.Mouse0,KeyCode.None, KeyCode.R,KeyCode.None,
         KeyCode.Alpha1,KeyCode.None, KeyCode.Alpha2,KeyCode.None,
-        KeyCode.Q,KeyCode.None
+        KeyCode.Q,KeyCode.None, KeyCode.Alpha3,KeyCode.None
     };
     public bool wheel=true;
     public KeyCode this[int slot] => keys[slot];
@@ -35,6 +35,14 @@ public sealed class ArenaControls
         int length=result.keys.Length;
         try { JsonUtility.FromJsonOverwrite(json,result); }
         catch(ArgumentException) { return new ArenaControls(); }
+        // Older profiles end with Switch. Keep existing bindings, including a remapped 3.
+        if(result.keys?.Length==length-2)
+        {
+            var key=Array.IndexOf(result.keys,KeyCode.Alpha3)<0 ? KeyCode.Alpha3 :
+                Array.Find(Candidates,k=>Allowed(k) && k>=KeyCode.Alpha4 && result.UsedBy(k)<0);
+            Array.Resize(ref result.keys,length);
+            result.keys[length-2]=key;
+        }
         if(result.keys==null || result.keys.Length!=length) return new ArenaControls();
         for(int i=0;i<length;i++)
         {

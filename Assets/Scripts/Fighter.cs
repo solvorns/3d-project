@@ -6,21 +6,21 @@ public class Fighter : MonoBehaviour
     public ArenaMatch match;
     public AudioSource sound;
     public BotBrain brain;
-    public int hp, kills, deaths, bullets, cells;
-    public bool Empty => bullets==0 && cells==0;
-    public bool usePlasma;
+    public int hp, kills, deaths, bullets, cells, shells;
+    public bool Empty => bullets==0 && cells==0 && shells==0;
+    public Gun gun;
     // Totals include loaded rounds. Reloading only redistributes the same ammo.
-    const int RifleSize=30, ArcSize=4;
-    int rifleLoaded, arcLoaded;
+    readonly int[] magazines=new int[3];
     float reloadEnd;
-    bool reloadArc;
-    public int Loaded => usePlasma ? arcLoaded : rifleLoaded;
-    public int Reserve => (usePlasma ? cells : bullets)-Loaded;
-    public int OtherLoaded => usePlasma ? rifleLoaded : arcLoaded;
-    public int OtherReserve => (usePlasma ? bullets : cells)-OtherLoaded;
+    Gun reloadGun;
+    public int Total(Gun type) => type==Gun.Buck ? shells : type==Gun.Arc ? cells : bullets;
+    public int Magazine(Gun type) => magazines[(int)type];
+    int Capacity => gun==Gun.Buck ? 2 : gun==Gun.Arc ? 4 : 30;
+    public int Loaded => Magazine(gun);
+    public int Reserve => Total(gun)-Loaded;
     public bool Reloading => reloadEnd>0;
     public float ReloadLeft => Mathf.Max(0,reloadEnd-Time.time);
-    float ReloadDuration => usePlasma ? 1.8f : 1.4f;
+    float ReloadDuration => gun==Gun.Buck ? 1.6f : gun==Gun.Arc ? 1.8f : 1.4f;
     public float ReloadProgress => Reloading ? Mathf.Clamp01(1-ReloadLeft/ReloadDuration) : 0;
     public float hurtAt, hitAt, healedAt;
     public int previousHp;
@@ -57,12 +57,16 @@ public class Fighter : MonoBehaviour
         hurtAt = hitAt = healedAt = -10;
         bullets = 60;
         cells = 8;
-        rifleLoaded=RifleSize;
-        arcLoaded=ArcSize;
+        shells=12;
+        for(int i=0;i<magazines.Length;i++)
+        {
+            gun=(Gun)i;
+            magazines[i]=Capacity;
+        }
         reloadEnd=0;
-        usePlasma=false;
+        gun=Gun.Rivet;
         nextShot=0;
-        if(weapon) { weapon.owner=this; weapon.Select(false); weapon.gameObject.SetActive(true); }
+        if(weapon) { weapon.owner=this; weapon.Select(Gun.Rivet); weapon.gameObject.SetActive(true); }
     }
 
     public void Move(Transform view,bool hasInput)
@@ -97,8 +101,8 @@ public class Fighter : MonoBehaviour
 
     public void Reload()
     {
-        if(!Alive || !match.Running || Reloading || Reserve<=0 || Loaded>=(usePlasma?ArcSize:RifleSize)) return;
-        reloadArc=usePlasma;
+        if(!Alive || !match.Running || Reloading || Reserve<=0 || Loaded>=Capacity) return;
+        reloadGun=gun;
         reloadEnd=Time.time+ReloadDuration;
         if(weapon) match.cues.Reload(this,false);
     }
@@ -106,23 +110,22 @@ public class Fighter : MonoBehaviour
     public void SyncWeapon()
     {
         if(!Alive || !match.Running) return;
-        rifleLoaded=Mathf.Min(rifleLoaded,bullets);
-        arcLoaded=Mathf.Min(arcLoaded,cells);
-        if(weapon) usePlasma=weapon.Plasma;
-        if(cells==0) usePlasma=false;
-        else if(bullets==0) usePlasma=true;
-        if(Reloading && reloadArc!=usePlasma) reloadEnd=0;
+        for(int i=0;i<magazines.Length;i++)
+            magazines[i]=Mathf.Min(magazines[i],Total((Gun)i));
+        if(weapon) gun=weapon.Selected;
+        if(Total(gun)==0 && !Empty)
+            gun=bullets>0 ? Gun.Rivet : cells>0 ? Gun.Arc : Gun.Buck;
+        if(Reloading && reloadGun!=gun) reloadEnd=0;
         if(Reloading && Time.time>=reloadEnd)
         {
-            if(usePlasma) arcLoaded=Mathf.Min(ArcSize,cells);
-            else rifleLoaded=Mathf.Min(RifleSize,bullets);
+            magazines[(int)gun]=Mathf.Min(Capacity,Total(gun));
             reloadEnd=0;
             if(weapon) match.cues.Reload(this,true);
         }
         if(Loaded==0 && !Empty) Reload();
         if(weapon)
         {
-            if(weapon.Plasma!=usePlasma) weapon.Select(usePlasma);
+            if(weapon.Selected!=gun) weapon.Select(gun);
             weapon.gameObject.SetActive(Alive);
         }
     }
@@ -138,14 +141,15 @@ public class Fighter : MonoBehaviour
             nextShot=Time.time+.35f;
             return;
         }
-        bool plasma = usePlasma;
-        match.cues.Fire(this,plasma);
-        if(plasma) { cells--; arcLoaded--; }
-        else { bullets--; rifleLoaded--; }
-        nextShot = Time.time + (plasma ? .8f : .1f);
+        match.cues.Fire(this,gun);
+        magazines[(int)gun]--;
+        if(gun==Gun.Buck) shells--;
+        else if(gun==Gun.Arc) cells--;
+        else bullets--;
+        nextShot=Time.time+(gun==Gun.Buck ? .55f : gun==Gun.Arc ? .8f : .1f);
         if (weapon) weapon.Recoil();
         var muzzle = weapon ? weapon.Muzzle.position : robot.Muzzle.position;
-        if (plasma)
+        if (gun==Gun.Arc)
         {
             var aim = Physics.Raycast(Eye,direction,out var contact,90) ? contact.point : Eye + direction*90;
             if (Physics.Linecast(Eye,muzzle,out _)) muzzle=Eye;
@@ -153,14 +157,30 @@ public class Fighter : MonoBehaviour
             SyncWeapon();
             return;
         }
-        Vector3 end = Eye + direction * 90;
-        if (Physics.Raycast(Eye,direction,out var hit,90))
+        if(gun==Gun.Buck)
+        {
+            var aim=Quaternion.LookRotation(direction);
+            for(int i=0;i<10;i++)
+            {
+                Vector2 spread=Random.insideUnitCircle*.09f;
+                var pellet=aim*new Vector3(spread.x,spread.y,1).normalized;
+                Trace(muzzle,pellet,24,12,i<3);
+            }
+        }
+        else Trace(muzzle,direction,90,10,true);
+        SyncWeapon();
+    }
+
+    void Trace(Vector3 muzzle,Vector3 direction,float range,int damage,bool visible)
+    {
+        Vector3 end = Eye + direction * range;
+        if (Physics.Raycast(Eye,direction,out var hit,range))
         {
             end = hit.point;
             var target = hit.collider.GetComponentInParent<Fighter>();
-            if (target && target != this) target.Damage(this,10);
+            if (target && target != this) target.Damage(this,damage);
         }
-        SyncWeapon();
+        if(!visible) return;
         var line = new GameObject("Tracer").AddComponent<LineRenderer>();
         match.Track(line.gameObject);
         line.sharedMaterial = ArenaMatch.Tracer;

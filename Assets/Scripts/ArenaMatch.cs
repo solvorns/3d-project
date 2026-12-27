@@ -176,6 +176,7 @@ public class ArenaMatch : MonoBehaviour
         }
         if(Industrial)
         {
+            foreach(int sign in new[]{-1,1}) Place(Supply.Kind.Shells,new Vector3(sign*10,4,sign*10));
             foreach(var p in foundry.health) Place(Supply.Kind.Health,p.position);
             foreach(var p in foundry.bullets) Place(Supply.Kind.Bullets,p.position);
             foreach(var p in foundry.plasma) Place(Supply.Kind.Plasma,p.position);
@@ -190,6 +191,7 @@ public class ArenaMatch : MonoBehaviour
         Place(Supply.Kind.Health, new Vector3(0,0,25));
         foreach(int sign in new[]{-1,1})
         {
+            Place(Supply.Kind.Shells,new Vector3(sign*10,4,0));
             Place(Supply.Kind.Health,new Vector3(sign*26,0,-6));
             Place(Supply.Kind.Bullets,new Vector3(sign*21,4,2));
         }

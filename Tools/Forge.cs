@@ -123,6 +123,30 @@ public static class Forge
         Save(root);
     }
 
+    // Compact side-by-side with a single luminous sight.
+    static void Buck()
+    {
+        const int Violet=10;
+        var root=new GameObject("Buck");
+        Part(Dark,0,-.106f,-.068f,.083f,.198f,.102f,.4f,pitch:-19);
+        Part(Dark,0,-.038f,.04f,.204f,.119f,.408f,.55f,taper:.88f);
+        Part(Iron,0,.005f,-.145f,.211f,.165f,.083f,.52f);
+        Part(Violet,0,.027f,.068f,.246f,.151f,.362f,.58f,taper:.92f);
+        Part(Dark,0,.098f,.04f,.056f,.025f,.304f,.48f);
+        Part(Glow,0,.111f,.012f,.02f,.008f,.19f,.32f);
+        foreach(int sign in new[]{-1,1})
+        {
+            float x=sign*.057f;
+            Part(Iron,x,.033f,.326f,.12f,.12f,.188f,sides:8);
+            Part(Dark,x,.033f,.42f,.085f,.085f,.005f,sides:8);
+        }
+        Finish(root.transform,"BuckBody");
+        var muzzle=new GameObject("Muzzle").transform;
+        muzzle.SetParent(root.transform,false);
+        muzzle.localPosition=new Vector3(0,.033f,.43f);
+        Save(root);
+    }
+
     static void Robot()
     {
         var root=new GameObject("Warden");
@@ -162,7 +186,9 @@ public static class Forge
     }
 
     public static void RenderModels() { Build(); Preview(); }
-    public static void Build()
+    public static void Build() => BuildModels(false);
+    public static void BuildBuck() => BuildModels(true);
+    static void BuildModels(bool buckOnly)
     {
         if(!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets","Resources");
         if(!AssetDatabase.IsValidFolder("Assets/Resources/Armory")) AssetDatabase.CreateFolder("Assets/Resources","Armory");
@@ -186,6 +212,8 @@ public static class Forge
             palette.Add(mat);
             AssetDatabase.CreateAsset(mat,Dir+names[i]+".mat");
         }
+        Buck();
+        if(buckOnly) { AssetDatabase.SaveAssets(); return; }
         Gun(false);
         Gun(true);
         Robot();

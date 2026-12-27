@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class Supply : MonoBehaviour
 {
-    public enum Kind { Health, Bullets, Plasma, Drop }
+    public enum Kind { Health, Bullets, Plasma, Drop, Shells }
     public Kind kind;
     public bool Available => Time.time>=ready && Time.time<expires;
     float ready, expires;
@@ -30,6 +30,16 @@ public class Supply : MonoBehaviour
             Block("Ceramic",0,0,.56f,.17f,.49f);
             Block("Ceramic",0,0,.17f,.56f,.5f);
         }
+        else if(type==Kind.Shells)
+        {
+            Block("Carbon",0,-.21f,.66f,.12f,.36f);
+            for(int i=-1;i<=1;i++)
+            {
+                Block("Vermilion",i*.2f,.09f,.16f,.34f,.18f);
+                Block("Brass",i*.2f,-.1f,.18f,.12f,.2f);
+                Block("Amber",i*.2f,.26f,.13f,.025f,.14f);
+            }
+        }
         else
         {
             Block("Carbon",0,-.17f,.75f,.39f,.48f);
@@ -46,7 +56,8 @@ public class Supply : MonoBehaviour
             case Kind.Health: return f.hp<100;
             case Kind.Bullets: return f.bullets<150;
             case Kind.Plasma: return f.cells<20;
-            default: return f.bullets<150 || f.cells<20;
+            case Kind.Shells: return f.shells<24;
+            default: return f.bullets<150 || f.cells<20 || f.shells<24;
         }
     }
 
@@ -60,17 +71,19 @@ public class Supply : MonoBehaviour
         foreach(var f in fighters)
         {
             if(!f.Alive || !Useful(f) || (transform.position-f.transform.position).sqrMagnitude>2.25f) continue;
-            int hp=f.hp, ammo=f.bullets, cells=f.cells;
+            int hp=f.hp, ammo=f.bullets, cells=f.cells, shells=f.shells;
             if(kind==Kind.Health) { f.hp=Mathf.Min(100,hp+35); f.healedAt=Time.time; }
             if(kind==Kind.Bullets || kind==Kind.Drop) f.bullets=Mathf.Min(150,ammo+(kind==Kind.Drop?15:30));
             if(kind==Kind.Plasma || kind==Kind.Drop) f.cells=Mathf.Min(20,cells+(kind==Kind.Drop?2:4));
+            if(kind==Kind.Shells || kind==Kind.Drop) f.shells=Mathf.Min(24,shells+(kind==Kind.Drop?2:6));
             f.SyncWeapon();
             if(f.weapon)
             {
                 f.match.cues.Collect(f);
                 f.match.notice = hp!=f.hp ? "+"+(f.hp-hp)+f.match.Local(" HP"," ЗДОРОВЬЯ") :
                     ((ammo!=f.bullets ? "+"+(f.bullets-ammo)+" RIVET   ":"")+
-                     (cells!=f.cells ? "+"+(f.cells-cells)+" ARC":"")).Trim();
+                     (cells!=f.cells ? "+"+(f.cells-cells)+" ARC   ":"")+
+                     (shells!=f.shells ? "+"+(f.shells-shells)+" BUCK":"")).Trim();
                 f.match.noticeUntil=Time.time+1.6f;
             }
             icon.gameObject.SetActive(false);
